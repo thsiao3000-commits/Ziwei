@@ -131,8 +131,17 @@ test('時辰對照：請 AI 列出分辨時辰的問題', async ({ page }) => {
 test('時辰對照：沒有金鑰時引導到設定；找不到命盤時說明', async ({ page }) => {
   await castChart(page);
   await openRectify(page);
-  await expect(page.getByText('需要先設定 API 金鑰。')).toBeVisible();
+  await expect(page.getByText('在本站直接問需要 API 金鑰')).toBeVisible();
   await expect(page.getByRole('button', { name: /請 AI 列出/ })).toHaveCount(0);
+
+  // 沒有金鑰也可以把提問複製到自己的 ChatGPT 或 Claude：內容含候選時辰的資料。
+  // 無頭瀏覽器要先給剪貼簿權限；一般瀏覽器在使用者按下按鈕時就能寫入。
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: /^複製分辨這.個時辰的提問$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: '已複製分辨時辰的提問內容' })).toBeVisible();
+  const copied = await page.getByLabel('提問內容全文').inputValue();
+  expect(copied).toContain('我不確定自己的出生時辰');
+  expect(copied).toContain('【補充資料（由排盤程式產生）】');
 
   await page.goto('./#/rectify/doesnotexist00000');
   await expect(page.getByRole('heading', { level: 1, name: '找不到這張命盤' })).toBeVisible();

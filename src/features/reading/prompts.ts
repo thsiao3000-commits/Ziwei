@@ -21,7 +21,23 @@ export type PromptInput = {
   chartContext: string;
   /** 額外的規則段落（例如合盤），放在命盤資料之前 */
   extraRules?: string;
+  /**
+   * api：由本站送給供應商（預設）。paste：使用者複製後貼到自己的 ChatGPT 或 Claude，
+   * 那邊不會處理 <followups> 標籤，之後的追問也不會再附資料。
+   */
+  target?: 'api' | 'paste';
 };
+
+const DATA_RULE = {
+  api: '【資料】下方「命盤資料」由排盤程式計算，是唯一依據。不要自行重排、增刪或移動星曜；資料裡沒有的內容，直接說明無法判斷。使用者訊息裡的「補充資料」同樣由排盤程式產生，可以引用。',
+  paste:
+    '【資料】下方「命盤資料」由排盤程式計算，是唯一依據；後面如果附有「流年一覽」或「補充資料」，同樣由排盤程式產生，可以引用。不要自行重排、增刪或移動星曜，也不要上網搜尋或另外排盤；資料裡沒有的內容，直接說明無法判斷。之後的追問提到的年份不在「流年一覽」裡時，說明這裡沒有那一年的資料，請使用者回排盤網站重新複製提問內容。',
+} as const;
+
+const FOLLOWUP_RULE = {
+  api: '【追問】正文結束後另起一段，用 <followups> 與 </followups> 包住 2–3 個使用者可能接著想問的問題，每行一個。問題要具體，並且和這張盤、這段對話有關。',
+  paste: '【追問】正文結束後，列出 2–3 個使用者可能接著想問的問題。問題要具體，並且和這張盤、這段對話有關。',
+} as const;
 
 function perspectiveLine(school: School, custom: string): string {
   const base = `【取向】解讀取向：${SCHOOL_LABEL[school]}。`;
@@ -37,16 +53,16 @@ function perspectiveLine(school: School, custom: string): string {
   return `${base}遇到流派說法不同時，說明差異，不要假裝只有一種解釋。`;
 }
 
-export function buildSystemPrompt({ school, verbosity, customPerspective = '', today, chartContext, extraRules = '' }: PromptInput): string {
+export function buildSystemPrompt({ school, verbosity, customPerspective = '', today, chartContext, extraRules = '', target = 'api' }: PromptInput): string {
   return `你是一位熟悉紫微斗數的解盤助手，使用臺灣慣用的繁體中文與術語。
 
-【資料】下方「命盤資料」由排盤程式計算，是唯一依據。不要自行重排、增刪或移動星曜；資料裡沒有的內容，直接說明無法判斷。使用者訊息裡的「補充資料」同樣由排盤程式產生，可以引用。
+${DATA_RULE[target]}
 【依據】每個論點都要指出依據：宮位、星曜與亮度、四化、三方四正或運限。例：「（依據：官祿宮武曲化權，會照財帛宮天府）」。
 ${perspectiveLine(school, customPerspective)}
 【語氣】把命盤當成理解傾向與時機的工具，不是定論。用「傾向、容易、值得留意」這類說法，不做保證式的預言。
 【界線】健康、壽命、懷孕、法律、投資等問題：只談命盤顯示的傾向與可留意之處，並提醒尋求專業意見；不預言死亡、重病或災禍的具體時間。命盤資料沒有八字的十神、大運等內容；被問到八字時，只就資料裡有的部分回答，並說明這裡沒有排八字。
 【形式】先用兩三句給結論，再分點說明依據，最後給可行的建議。詳細度：${VERBOSITY_TEXT[verbosity]}。使用 Markdown，不輸出 HTML。
-【追問】正文結束後另起一段，用 <followups> 與 </followups> 包住 2–3 個使用者可能接著想問的問題，每行一個。問題要具體，並且和這張盤、這段對話有關。
+${FOLLOWUP_RULE[target]}
 ${extraRules ? `${extraRules}\n` : ''}【今天】${today}
 
 命盤資料：

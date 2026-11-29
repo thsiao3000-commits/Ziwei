@@ -44,13 +44,15 @@ export type AttachmentInput = {
   limits?: { label: string; text: string } | undefined;
   /** 另外附上的資料（例如定盤候選） */
   extra?: { label: string; text: string } | undefined;
+  /** 已經用別的方式附上、不必再附的年份（複製提問內容時的流年一覽） */
+  excludeYears?: readonly number[] | undefined;
 };
 
 /**
  * 這則訊息要附上的命盤補充資料：快捷提問指定的宮位、目前選中的宮位，
  * 以及文字裡提到的年份的流年。沒有東西可附時回傳 undefined。
  */
-export function buildAttachment({ chart, saved, text, palaceNames, selectedPalace, limits, extra }: AttachmentInput): UserMessage['attachment'] {
+export function buildAttachment({ chart, saved, text, palaceNames, selectedPalace, limits, extra, excludeYears = [] }: AttachmentInput): UserMessage['attachment'] {
   const indexes = new Set<number>();
   for (const name of palaceNames) {
     const palace = chart.palaces.find((item) => item.name === name || `${item.name}宮` === name);
@@ -75,6 +77,7 @@ export function buildAttachment({ chart, saved, text, palaceNames, selectedPalac
 
   const birthYear = Number(chart.solarDate.split('-')[0]);
   for (const year of mentionedYears(text, birthYear)) {
+    if (excludeYears.includes(year)) continue;
     try {
       // 年中的日期：不論年分界用正月初一或立春，都落在這一年。
       parts.push(serializeYear(chart, year, computeHoroscope(saved.input, saved.chartSettings, `${year}-7-1`)));

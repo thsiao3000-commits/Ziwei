@@ -219,11 +219,11 @@ test('佈景主題、匯出不含金鑰、清除本站資料不動其他網站�
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
 });
 
-test('新手使用指南：沒有金鑰時預設展開，六個步驟，連結通往對應頁面，可以收合', async ({ page }, testInfo) => {
+test('新手使用指南：沒有金鑰時預設展開，七個步驟，連結通往對應頁面，可以收合', async ({ page }, testInfo) => {
   await page.goto('./#/settings');
   const guide = page.locator('details', { has: page.getByText('新手使用指南', { exact: true }) });
   await expect(guide).toHaveAttribute('open', '');
-  await expect(guide.locator('ol:not([data-testid]) > li')).toHaveCount(6);
+  await expect(guide.locator('ol:not([data-testid]) > li')).toHaveCount(7);
   await expect(guide.getByRole('heading', { level: 3, name: '把結果貼到 Stock_TW（選用）' })).toBeVisible();
   await expect(guide.getByTestId('paste-steps').locator('li')).toHaveCount(4);
   await expect(guide.getByTestId('paste-steps')).toContainText('投資目標與風險偏好');

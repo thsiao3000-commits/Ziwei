@@ -1,13 +1,14 @@
 import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Link } from 'react-router';
 import { ChipRow } from '../../components/ChipRow';
 import { recommendedModels } from '../../lib/llm/models.config';
 import { formatUSD } from '../../lib/llm/pricing';
 import { PROVIDER_NAMES, type ProviderId } from '../../lib/llm/types';
+import { usePreferences } from '../settings/preferences';
 import { effectiveModel, useModelLists, useSettings } from '../settings/store';
+import { AskModeToggle, CopyPanel, PerspectiveSelect, selectClass, type QuickAction } from './CopyPanel';
 import { parseReply } from './followups';
 import { palacePrompt, QUICK_PROMPTS, type QuickPrompt } from './prompts';
-import { SCHOOL_NAME, type School } from './serialize';
+import type { School } from './serialize';
 import type { AssistantMessage, UserMessage } from './types';
 import type { Pending, Reading } from './useReading';
 
@@ -23,8 +24,6 @@ function Markdown({ text }: { text: string }) {
 }
 
 const smallButton = 'rounded-control border border-line px-3 py-1 font-kai text-[0.9375rem] leading-normal disabled:border-line-soft disabled:text-ink-muted';
-// 表單欄位一律 16px：iPhone 的 Safari 會在點到字級更小的欄位時自動放大整頁，而且不會縮回去。
-const selectClass = 'min-w-0 rounded-control border border-line bg-bg px-2 py-1 text-base text-ink';
 
 /** 對話太長的門檻（HANDOFF 第 6.5 節）。 */
 const LONG_CONVERSATION = 20;
@@ -181,9 +180,7 @@ type Props = {
   subject?: string;
 };
 
-export type QuickAction = { id: string; label: string; afterId: string; run: () => void };
-
-const PERSPECTIVES: readonly School[] = ['sanhe', 'feixing', 'panel', 'custom'];
+export type { QuickAction };
 
 /** 解讀面板：命盤旁邊的對話。 */
 export function ReadingPanel({
@@ -204,6 +201,7 @@ export function ReadingPanel({
   const id = useId();
   const settings = useSettings();
   const liveList = useModelLists((state) => (provider ? state.lists[provider] : undefined));
+  const askMode = usePreferences((state) => state.askMode);
   const [draft, setDraft] = useState('');
   const [quote, setQuote] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -237,19 +235,23 @@ export function ReadingPanel({
     end.current?.scrollIntoView({ block: 'nearest' });
   }, [messageCount, pendingLength]);
 
-  if (configured.length === 0 || !provider) {
+  // 沒有金鑰，或有金鑰但選了「複製到 ChatGPT／Claude」：改成複製提問內容，不送出請求。
+  const hasKey = configured.length > 0 && provider !== null;
+  if (!provider || !hasKey || (askMode === 'copy' && !busy)) {
     return (
-      <div className="max-w-[34em]">
-        <h2 id={headingId} className="text-[1.5rem]">
-          {title}
-        </h2>
-        <p className="mt-3">要請 AI 依這張盤回答問題，需要先設定你自己的 OpenAI、Claude 或 Groq API 金鑰。命盤本身不需要金鑰就能完整使用。</p>
-        <p className="mt-3">
-          <Link to="/settings" className="inline-block rounded-control bg-accent px-4 py-2 font-kai font-bold text-accent-ink">
-            前往設定
-          </Link>
-        </p>
-      </div>
+      <CopyPanel
+        reading={reading}
+        hasKey={hasKey}
+        selectedPalaceName={selectedPalaceName}
+        headingId={headingId}
+        perspective={perspective}
+        onPerspectiveChange={onPerspectiveChange}
+        attachedLimits={attachedLimits}
+        quickPrompts={quickPrompts}
+        quickActions={quickActions}
+        title={title}
+        subject={subject}
+      />
     );
   }
 
@@ -270,7 +272,8 @@ export function ReadingPanel({
     setDraft('');
     setQuote('');
     document.getSelection()?.removeAllRanges();
-    action.run();
+    const { message, extra } = action.ask();
+    void reading.send(message, { palaces: [] }, { extra });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -341,6 +344,8 @@ export function ReadingPanel({
           </select>
         </div>
       </div>
+
+      <AskModeToggle disabled={busy} />
 
       {conversations !== null && conversations.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -425,29 +430,7 @@ export function ReadingPanel({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${id}-perspective`} className="font-kai text-ink-muted">
-          視角
-        </label>
-        <select
-          id={`${id}-perspective`}
-          className={selectClass}
-          value={perspective}
-          disabled={busy}
-          onChange={(event) => onPerspectiveChange(event.target.value as School)}
-        >
-          {PERSPECTIVES.map((school) => (
-            <option key={school} value={school}>
-              {SCHOOL_NAME[school]}
-            </option>
-          ))}
-        </select>
-        {perspective === 'custom' && !settings.customPerspective.trim() && (
-          <p className="basis-full text-sm text-ink-muted">
-            還沒有填自訂視角的內容，會先用三合派解讀。可以到 <Link to="/settings" className="text-accent underline underline-offset-4">設定頁的「排盤」</Link> 填寫。
-          </p>
-        )}
-      </div>
+      <PerspectiveSelect id={`${id}-perspective`} value={perspective} disabled={busy} onChange={onPerspectiveChange} />
 
       <div>
         <p className="sr-only" id={`${id}-quick`}>

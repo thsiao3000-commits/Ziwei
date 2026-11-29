@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 // 假字串，不是任何真實金鑰。虛構的測試生日。
@@ -83,12 +84,96 @@ function panel(page: Page) {
   return page.locator('aside, #reading-section').locator('visible=true').filter({ has: page.getByRole('heading', { level: 2, name: '解讀' }) });
 }
 
-test('沒有金鑰時：命盤可用，解讀面板引導到設定', async ({ page }) => {
+test('沒有金鑰時：按快捷提問就複製整包提問內容，可以開啟 ChatGPT 或 Claude；不發出任何對外請求', async ({ page, context }, testInfo) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await castChart(page);
   const reading = panel(page);
-  await expect(reading.getByText('需要先設定你自己的 OpenAI、Claude 或 Groq API 金鑰')).toBeVisible();
+  await expect(reading.getByText('還沒有設定 API 金鑰。有 ChatGPT 或 Claude 的帳號，可以把提問內容複製過去問。')).toBeVisible();
+  // 沒有金鑰就沒有「提問方式」可以選。
+  await expect(reading.getByRole('group', { name: '提問方式' })).toHaveCount(0);
+
+  await reading.getByRole('button', { name: '事業' }).click();
+  await expect(reading.getByRole('status')).toHaveText('已複製「事業」的提問內容。到 ChatGPT 或 Claude 開一個新對話，貼上後送出。');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  for (const part of ['請依守則回答', '【本命十二宮】', '【流年一覽】', '官祿：官祿', '【我的問題】\n我的事業發展如何？']) expect(copied).toContain(part);
+  expect(copied).not.toContain('<followups>');
+  // 預設不含稱呼與出生年月日。
+  expect(copied).not.toContain('小明');
+  expect(copied).not.toContain('2000-8-16');
+  // 展開可以看到同一份全文。
+  await reading.getByText('看看複製了什麼').click();
+  await expect(reading.getByLabel('提問內容全文')).toHaveValue(copied);
+
+  // 兩個連結：另開分頁、不帶來源與任何參數。
+  for (const [name, url] of [['ChatGPT', 'https://chatgpt.com/'], ['Claude', 'https://claude.ai/new']] as const) {
+    const link = reading.getByRole('link', { name: `開啟 ${name}（另開分頁）` });
+    await expect(link).toHaveAttribute('href', url);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+
+  // 自己寫的問題：提到的年份在流年一覽裡，不重複附。
+  await reading.getByLabel('或自己寫問題').fill('2030 年要留意什麼？');
+  await reading.getByRole('button', { name: '複製提問內容' }).click();
+  await expect(reading.getByRole('status')).toContainText('已複製你的提問內容');
+  const second = await page.evaluate(() => navigator.clipboard.readText());
+  expect(second.endsWith('【我的問題】\n2030 年要留意什麼？')).toBe(true);
+  expect(second).toContain('2030 年（虛歲 31）：庚戌');
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.evaluate(() => document.fonts.ready);
+  await reading.screenshot({ path: testInfo.outputPath('copy-panel.png') });
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  expect(results.violations).toEqual([]);
+
+  // 整個過程只連本站。
+  expect(requests.filter((url) => new URL(url).hostname !== '127.0.0.1')).toEqual([]);
+
   await reading.getByRole('link', { name: '前往設定' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '設定' })).toBeVisible();
+});
+
+test('瀏覽器不讓寫入剪貼簿時：攤開全文，請使用者自己複製', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('denied')) } });
+  });
+  await castChart(page);
+  const reading = panel(page);
+  await reading.getByRole('button', { name: '命盤總論' }).click();
+  await expect(reading.getByRole('status')).toContainText('這個瀏覽器不允許自動複製');
+  const full = reading.getByLabel('提問內容全文');
+  await expect(full).toBeVisible();
+  expect(await full.inputValue()).toContain('【我的問題】\n請幫我看整張命盤的重點。');
+});
+
+test('有金鑰的人也可以改用複製：切換提問方式後不送出請求，選擇會記住；切回來照常直接問', async ({ page, context }) => {
+  const { bodies } = await setup(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await castChart(page);
+  const reading = panel(page);
+  const mode = reading.getByRole('group', { name: '提問方式' });
+  await expect(mode.getByRole('button', { name: '用金鑰直接問' })).toHaveAttribute('aria-pressed', 'true');
+
+  await mode.getByRole('button', { name: '複製到 ChatGPT／Claude' }).click();
+  await expect(reading.getByLabel('供應商')).toHaveCount(0);
+  await reading.getByRole('button', { name: '流月財運' }).click();
+  await expect(reading.getByRole('status')).toContainText('已複製「流月財運」的提問內容');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('可貼上的流月過濾');
+  expect(copied).toContain('沒有統計驗證');
+  await page.waitForTimeout(500);
+  expect(bodies).toHaveLength(0);
+
+  // 重新載入後仍是複製模式。
+  await page.reload();
+  await expect(panel(page).getByRole('group', { name: '提問方式' }).getByRole('button', { name: '複製到 ChatGPT／Claude' })).toHaveAttribute('aria-pressed', 'true');
+
+  await panel(page).getByRole('group', { name: '提問方式' }).getByRole('button', { name: '用金鑰直接問' }).click();
+  await panel(page).getByRole('button', { name: '命盤總論' }).click();
+  await expect(panel(page).getByText('命宮紫微坐守，格局穩重。')).toBeVisible();
+  expect(bodies).toHaveLength(1);
 });
 
 test('提問 → 串流文字 → 點建議追問 → 第二則回覆含前一輪對話；資料不外流', async ({ page }, testInfo) => {

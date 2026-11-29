@@ -58,8 +58,20 @@ test('流月財運一覽：預設今年，十二個流月的落點由程式算�
   await year.selectOption('2026');
 
   // 沒有金鑰：表格照樣能看，只是不能請 AI 判讀
-  await expect(page.getByText('請 AI 判讀需要 API 金鑰。')).toBeVisible();
+  await expect(page.getByText('在本站請 AI 判讀需要 API 金鑰')).toBeVisible();
   await expect(page.getByRole('button', { name: /請 AI 判讀/ })).toHaveCount(0);
+
+  // 但可以把同一份提問複製到自己的 ChatGPT 或 Claude：內容含這一年的流月表與傳統看法的限制。
+  // 無頭瀏覽器要先給剪貼簿權限；一般瀏覽器在使用者按下按鈕時就能寫入。
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: '複製 2026 年流月財運的提問' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '已複製 2026 年流月財運的提問內容' })).toBeVisible();
+  const copied = await page.getByLabel('提問內容全文').inputValue();
+  expect(copied).toContain('【流年一覽】');
+  expect(copied).toContain('臘月');
+  expect(copied).toContain('沒有統計驗證');
+  expect(copied).not.toContain('小明');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath('months.png'), fullPage: true });

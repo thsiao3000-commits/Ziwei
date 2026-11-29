@@ -121,6 +121,32 @@ export function serializeYear(chart: ChartData, year: number, horoscope: Horosco
   return [`【流年 ${year}】虛歲 ${horoscope.nominalAge}`, decadal, `流年：${limitLine(chart, horoscope.yearly)}`].join('\n');
 }
 
+/**
+ * 連續幾年的流年，放進「複製提問內容」：貼到別的 AI 服務之後，追問不會再附資料，所以先附上。
+ * 同一個大限的年份排在一起，大限那一行只寫一次。
+ */
+export function serializeYearRange(chart: ChartData, entries: readonly { year: number; horoscope: HoroscopeData }[]): string {
+  const first = entries[0];
+  const last = entries.at(-1);
+  if (!first || !last) return '';
+  const lines = [`【流年一覽】${first.year}–${last.year} 年（供追問時引用）`];
+  let previous: string | undefined;
+  for (const { year, horoscope } of entries) {
+    const { decadal } = horoscope;
+    const key = decadal ? `${decadal.ageRange[0]}` : 'none';
+    if (key !== previous) {
+      previous = key;
+      lines.push(
+        decadal
+          ? `大限：${chart.palaces[decadal.palaceIndex]?.name ?? ''}（${decadal.ageRange[0]}–${decadal.ageRange[1]} 歲）｜${limitLine(chart, decadal)}`
+          : '尚未起運',
+      );
+    }
+    lines.push(`${year} 年（虛歲 ${horoscope.nominalAge}）：${limitLine(chart, horoscope.yearly)}`);
+  }
+  return lines.join('\n');
+}
+
 /** 使用者在盤上選中的運限（大限、流年、流月），提問時附上。沒有選時回傳 undefined。 */
 export function serializeLimits(chart: ChartData, limits: Limits): { label: string; text: string } | undefined {
   const { selection, overlay } = limits;

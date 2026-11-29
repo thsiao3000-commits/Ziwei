@@ -8,6 +8,7 @@ import { estimateCostUSD, loadPricing } from '../../lib/llm/pricing';
 import type { ProviderId } from '../../lib/llm/types';
 import { getKey } from '../settings/keys';
 import { effectiveModel, useSettings } from '../settings/store';
+import { buildCopyPrompt } from './copyPrompt';
 import { buildSystemPrompt, CONTINUE_MESSAGE, type QuickPrompt } from './prompts';
 import { buildAttachment, titleFrom, toChatMessages, todayString } from './request';
 import { recordUsage } from '../settings/usage';
@@ -47,6 +48,13 @@ export type Reading = {
   select: (id: string) => void;
   rename: (title: string) => Promise<void>;
   remove: () => Promise<void>;
+  /**
+   * 「複製提問內容」用的整包文字（守則、命盤資料、補充資料與問題），給使用者貼到自己的
+   * ChatGPT 或 Claude。只組字串，不送出、不存成對話。
+   */
+  copyText: (text: string, quick?: Pick<QuickPrompt, 'palaces'>, options?: Pick<SendOptions, 'extra'>) => string;
+  /** 複製的內容有沒有附流年一覽（合盤沒有） */
+  copyIncludesYears: boolean;
 };
 
 type Options = {
@@ -270,6 +278,28 @@ export function useReading({ saved, chart, selectedPalace, provider, perspective
     [chart, commit, compareContext, current, currentId, limits, ownerKey, run, saved, selectedPalace],
   );
 
+  const copyText = useCallback(
+    (text: string, quick?: Pick<QuickPrompt, 'palaces'>, options?: Pick<SendOptions, 'extra'>) => {
+      const settings = useSettings.getState();
+      return buildCopyPrompt({
+        chart,
+        saved,
+        today: todayString(),
+        school: perspective,
+        verbosity: settings.verbosity,
+        customPerspective: settings.customPerspective,
+        includeBirthDate: settings.includeBirthDate,
+        text,
+        palaceNames: quick?.palaces ?? [],
+        selectedPalace,
+        limits,
+        extra: options?.extra,
+        ...(compareContext ? { compare: { context: compareContext, rules: compareRules ?? '' } } : {}),
+      });
+    },
+    [chart, compareContext, compareRules, limits, perspective, saved, selectedPalace],
+  );
+
   const stop = useCallback(() => {
     abort.current?.abort();
   }, []);
@@ -321,5 +351,20 @@ export function useReading({ saved, chart, selectedPalace, provider, perspective
     }
   }, [conversations, current]);
 
-  return { conversations, current, pending, problem, send, stop, regenerate, continueReply, startNew, select, rename, remove };
+  return {
+    conversations,
+    current,
+    pending,
+    problem,
+    send,
+    stop,
+    regenerate,
+    continueReply,
+    startNew,
+    select,
+    rename,
+    remove,
+    copyText,
+    copyIncludesYears: !compareContext,
+  };
 }

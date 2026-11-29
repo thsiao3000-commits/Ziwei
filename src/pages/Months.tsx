@@ -4,8 +4,11 @@ import { computeChart, computeMonths } from '../features/chart/engine';
 import { focusText, monthRows, monthsMessage, monthYears, serializeMonths, solarRangeShort } from '../features/chart/months';
 import { getChart } from '../features/chart/store';
 import { MAX_YEAR, type ChartData, type SavedChart } from '../features/chart/types';
+import { CopyAsk } from '../features/reading/CopyHandoff';
+import { buildCopyPrompt } from '../features/reading/copyPrompt';
 import { todayString } from '../features/reading/request';
 import { configuredProviders } from '../features/settings/ModelSection';
+import { useSettings } from '../features/settings/store';
 import type { PendingAsk } from './Chart';
 
 type Loaded = { status: 'loading' } | { status: 'missing' } | { status: 'ready'; saved: SavedChart; chart: ChartData };
@@ -83,6 +86,23 @@ export function Months() {
     if (!saved || !rows) return;
     const ask: PendingAsk = { message: monthsMessage(year), extra: serializeMonths(year, rows) };
     void navigate(`/chart/${saved.id}`, { state: { ask } });
+  }
+
+  /** 同一份提問，給使用者貼到自己的 ChatGPT 或 Claude。 */
+  function copyText(): string {
+    if (!saved || !chart || !rows) return '';
+    const settings = useSettings.getState();
+    return buildCopyPrompt({
+      chart,
+      saved,
+      today: todayString(),
+      school: settings.school,
+      verbosity: settings.verbosity,
+      customPerspective: settings.customPerspective,
+      includeBirthDate: settings.includeBirthDate,
+      text: monthsMessage(year),
+      extra: serializeMonths(year, rows),
+    });
   }
 
   return (
@@ -184,12 +204,21 @@ export function Months() {
           </button>
         ) : (
           <p className="mt-3 max-w-[34em] text-ink-muted">
-            請 AI 判讀需要 API 金鑰。
+            在本站請 AI 判讀需要 API 金鑰（
             <Link to="/settings" className="text-accent underline underline-offset-4">
               前往設定
             </Link>
+            ）。沒有金鑰，可以把提問內容複製到你自己的 ChatGPT 或 Claude。
           </p>
         )}
+        <CopyAsk
+          key={year}
+          label={`複製 ${year} 年流月財運的提問`}
+          what={` ${year} 年流月財運的提問內容`}
+          primary={!hasKey}
+          disabled={!rows}
+          build={copyText}
+        />
       </section>
       </div>
     </div>

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { computeChart, computeHoroscope, computeLimits } from '../src/features/chart/engine';
 import { DEFAULT_CHART_SETTINGS, NO_LIMITS, type BirthInput, type SavedChart } from '../src/features/chart/types';
+import { buildCopyPrompt, copyYears, HANDOFF_SITES } from '../src/features/reading/copyPrompt';
 import { parseReply } from '../src/features/reading/followups';
 import { buildSystemPrompt, palacePrompt, QUICK_PROMPTS } from '../src/features/reading/prompts';
 import { buildAttachment, mentionedYears, titleFrom, toChatMessages, todayString } from '../src/features/reading/request';
-import { serializeChart, serializeYear } from '../src/features/reading/serialize';
+import { serializeChart, serializeYear, serializeYearRange } from '../src/features/reading/serialize';
 import type { Message } from '../src/features/reading/types';
 
 // 虛構的測試生日（iztro 文件範例）。
@@ -272,5 +273,78 @@ describe('請求組裝', () => {
     expect(titleFrom('請幫我看整張命盤的重點。\n第二行')).toBe('請幫我看整張命盤的重點。');
     expect(titleFrom('這是一則非常非常長的提問內容需要被截斷才放得下')).toBe('這是一則非常非常長的提問內容需要被截…');
     expect(titleFrom('   ')).toBe('新對話');
+  });
+});
+
+describe('複製提問內容（貼到自己的 ChatGPT 或 Claude）', () => {
+  const base = { chart, saved, today: '2026-11-21', school: 'sanhe', verbosity: 'standard', customPerspective: '', includeBirthDate: false } as const;
+  const career = QUICK_PROMPTS.find((item) => item.id === 'career')!;
+  const text = buildCopyPrompt({ ...base, text: career.message, palaceNames: career.palaces });
+
+  it('快照', () => {
+    expect(text).toMatchSnapshot();
+  });
+
+  it('依序是守則、命盤資料、流年一覽、補充資料與問題', () => {
+    const order = ['請依守則回答', '【資料】', '命盤資料：', '【本命十二宮】', '【流年一覽】2025–2034 年', '【補充資料（由排盤程式產生）】', '【我的問題】'].map((part) => text.indexOf(part));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text.endsWith(`【我的問題】\n${career.message}`)).toBe(true);
+    expect(text).toContain('官祿：官祿');
+  });
+
+  it('不用 <followups> 標籤；要求不要上網搜尋或另外排盤', () => {
+    expect(text).not.toContain('<followups>');
+    expect(text).toContain('列出 2–3 個使用者可能接著想問的問題');
+    expect(text).toContain('不要上網搜尋或另外排盤');
+    expect(text).toContain('請使用者回排盤網站重新複製提問內容');
+  });
+
+  it('預設不含稱呼與生日；開啟「附上出生年月日」才加上', () => {
+    expect(text).not.toContain('小明');
+    expect(text).not.toContain('2000-8-16');
+    expect(text).toContain('【四柱】');
+    const withBirth = buildCopyPrompt({ ...base, includeBirthDate: true, text: '請看整張盤。' });
+    expect(withBirth).toContain('稱呼 小明');
+    expect(withBirth).toContain('2000-8-16');
+  });
+
+  it('流年一覽：去年到往後八年，同一個大限只寫一次', () => {
+    const range = text.slice(text.indexOf('【流年一覽】'), text.indexOf('【補充資料'));
+    expect(range.match(/^\d{4} 年（虛歲 \d+）：/gm)).toHaveLength(10);
+    // 2025–2031 在 23–32 歲的大限，2032 起換下一個大限。
+    expect(range.match(/^大限：/gm)).toHaveLength(2);
+    expect(range).toContain('2026 年（虛歲 27）：丙午');
+  });
+
+  it('流年一覽的年份範圍不早於出生年，也不超出排盤支援的年份', () => {
+    expect(copyYears('2026-11-21', 2000)).toEqual([2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034]);
+    expect(copyYears('2026-11-21', 2026)[0]).toBe(2026);
+    expect(copyYears('2099-1-1', 2000).at(-1)).toBe(2100);
+    expect(serializeYearRange(chart, [])).toBe('');
+  });
+
+  it('問題提到的年份：一覽裡已經有的不重複附，範圍外的另外附上', () => {
+    const asked = buildCopyPrompt({ ...base, text: '2030 年和 2040 年分別要留意什麼？' });
+    expect(asked).not.toContain('【流年 2030】');
+    expect(asked).toContain('【流年 2040】');
+  });
+
+  it('沒有補充資料時不寫補充資料區塊；另外附上的資料會寫進去', () => {
+    expect(buildCopyPrompt({ ...base, text: '請看整張盤。' })).not.toContain('【補充資料');
+    expect(buildCopyPrompt({ ...base, text: '請判讀。', extra: { label: '流月', text: '【流月表】…' } })).toContain('【流月表】…');
+  });
+
+  it('合盤：用兩張盤的資料與合盤規則，不附流年一覽', () => {
+    const compare = buildCopyPrompt({ ...base, text: '我們合得來嗎？', compare: { context: 'TWO-CHARTS', rules: '【合盤】RULES' } });
+    expect(compare).toContain('命盤資料：\nTWO-CHARTS');
+    expect(compare).toContain('【合盤】RULES');
+    expect(compare).not.toContain('【流年一覽】');
+    expect(compare).not.toContain('<followups>');
+  });
+
+  it('連結只有 ChatGPT 與 Claude，網址不帶任何參數', () => {
+    expect(HANDOFF_SITES.map((site) => site.url)).toEqual(['https://chatgpt.com/', 'https://claude.ai/new']);
+    for (const site of HANDOFF_SITES) expect(new URL(site.url).search).toBe('');
   });
 });

@@ -6,7 +6,11 @@ import { computeTimeCandidates } from '../features/chart/engine';
 import { majorStarRows, neighbours, RECTIFY_MESSAGE, serializeCandidates, summarise } from '../features/chart/rectify';
 import { getChart, saveChart, updateChart } from '../features/chart/store';
 import type { SavedChart, TimeCandidate } from '../features/chart/types';
+import { CopyAsk } from '../features/reading/CopyHandoff';
+import { buildCopyPrompt } from '../features/reading/copyPrompt';
+import { todayString } from '../features/reading/request';
 import { configuredProviders } from '../features/settings/ModelSection';
+import { useSettings } from '../features/settings/store';
 import type { PendingAsk } from './Chart';
 
 const button = 'rounded-control border border-line px-3 py-1 font-kai disabled:border-line-soft disabled:text-ink-muted';
@@ -110,6 +114,26 @@ export function Rectify() {
     if (!saved) return;
     const ask: PendingAsk = { message: RECTIFY_MESSAGE, extra: serializeCandidates(shown, current) };
     void navigate(`/chart/${saved.id}`, { state: { ask } });
+  }
+
+  // 目前這個時辰的命盤：複製提問內容時當作主要的命盤資料。
+  const currentChart = candidates.find((candidate) => candidate.timeIndex === current)?.chart;
+
+  /** 同一份提問，給使用者貼到自己的 ChatGPT 或 Claude。 */
+  function copyText(): string {
+    if (!saved || !currentChart) return '';
+    const settings = useSettings.getState();
+    return buildCopyPrompt({
+      chart: currentChart,
+      saved,
+      today: todayString(),
+      school: settings.school,
+      verbosity: settings.verbosity,
+      customPerspective: settings.customPerspective,
+      includeBirthDate: settings.includeBirthDate,
+      text: RECTIFY_MESSAGE,
+      extra: serializeCandidates(shown, current),
+    });
   }
 
   return (
@@ -257,12 +281,21 @@ export function Rectify() {
             </p>
           ) : (
             <p className="mt-3 text-ink-muted">
-              需要先設定 API 金鑰。
-              <Link to="/settings" className="ml-1 text-accent underline underline-offset-4">
+              在本站直接問需要 API 金鑰（
+              <Link to="/settings" className="text-accent underline underline-offset-4">
                 前往設定
               </Link>
+              ）。沒有金鑰，可以把提問內容複製到你自己的 ChatGPT 或 Claude。
             </p>
           )}
+          <CopyAsk
+            key={shown.map((candidate) => candidate.timeIndex).join('-')}
+            label={`複製分辨這${shown.length}個時辰的提問`}
+            what="分辨時辰的提問內容"
+            primary={!hasKey}
+            disabled={!currentChart}
+            build={copyText}
+          />
         </div>
         </div>
       </section>

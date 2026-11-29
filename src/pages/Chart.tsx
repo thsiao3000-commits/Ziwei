@@ -185,13 +185,13 @@ function ChartView({ saved, chart, fresh, onRecast, pendingAsk }: ReadyProps) {
         label: '流月財運',
         // 排在「投資性格摘要」前面（接在健康留意後面）。
         afterId: 'health',
-        run: () => {
+        ask: () => {
           const rows = monthRows(chart, computeMonths(saved.input, saved.chartSettings, year));
-          void send(monthsMessage(year), { palaces: [] }, { extra: serializeMonths(year, rows) });
+          return { message: monthsMessage(year), extra: serializeMonths(year, rows) };
         },
       },
     ];
-  }, [chart, saved, send]);
+  }, [chart, saved]);
   useEffect(() => {
     if (!pendingAsk || !ready || !provider || asked.current) return;
     asked.current = true;
