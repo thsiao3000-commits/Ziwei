@@ -104,6 +104,8 @@ export function CopyPanel({
   const id = useId();
   const [draft, setDraft] = useState('');
   const { result, copy } = useCopyHandoff();
+  // 剛剛複製的是哪一個題目：那一顆按鈕變色，讓使用者看得出按到了哪一題。複製自己寫的問題時清掉。
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const quicks: QuickPrompt[] = quickPrompts ? [...quickPrompts] : [...(selectedPalaceName ? [palacePrompt(selectedPalaceName)] : []), ...QUICK_PROMPTS];
   const attached = reading.copyIncludesYears ? [selectedPalaceName, attachedLimits].filter(Boolean) : [];
@@ -130,7 +132,15 @@ export function CopyPanel({
         <ChipRow role="group" aria-labelledby={`${id}-quick`} count={quicks.length + quickActions.length}>
           {quicks.map((quick) => (
             <Fragment key={quick.id}>
-              <button type="button" className="chip" onClick={() => void copy(`「${quick.label}」的提問內容`, reading.copyText(quick.message, quick))}>
+              <button
+                type="button"
+                className="chip"
+                data-copied={copiedId === quick.id || undefined}
+                onClick={() => {
+                  setCopiedId(quick.id);
+                  void copy(`「${quick.label}」的提問內容`, reading.copyText(quick.message, quick));
+                }}
+              >
                 {quick.label}
               </button>
               {quickActions
@@ -140,7 +150,9 @@ export function CopyPanel({
                     key={action.id}
                     type="button"
                     className="chip"
+                    data-copied={copiedId === action.id || undefined}
                     onClick={() => {
+                      setCopiedId(action.id);
                       const { message, extra } = action.ask();
                       void copy(`「${action.label}」的提問內容`, reading.copyText(message, { palaces: [] }, { extra }));
                     }}
@@ -157,7 +169,9 @@ export function CopyPanel({
         className="grid gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (draft.trim()) void copy('你的提問內容', reading.copyText(draft));
+          if (!draft.trim()) return;
+          setCopiedId(null);
+          void copy('你的提問內容', reading.copyText(draft));
         }}
       >
         <label htmlFor={`${id}-input`} className="text-sm text-ink-muted">

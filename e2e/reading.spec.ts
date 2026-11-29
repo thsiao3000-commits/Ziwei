@@ -96,6 +96,16 @@ test('沒有金鑰時：按快捷提問就複製整包提問內容，可以開�
 
   await reading.getByRole('button', { name: '事業' }).click();
   await expect(reading.getByRole('status')).toHaveText('已複製「事業」的提問內容。到 ChatGPT 或 Claude 開一個新對話，貼上後送出。');
+  // 按到的題目變色（和選中的運限同一個樣式），其他題目不變；改按別題就換過去。
+  const career = reading.getByRole('button', { name: '事業' });
+  const plain = await reading.getByRole('button', { name: '財運', exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(career).toHaveAttribute('data-copied', 'true');
+  expect(await career.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(plain);
+  await reading.getByRole('button', { name: '財運', exact: true }).click();
+  await expect(reading.getByRole('button', { name: '財運', exact: true })).toHaveAttribute('data-copied', 'true');
+  await expect(career).not.toHaveAttribute('data-copied');
+  await career.click();
+  await expect(reading.getByRole('status')).toContainText('已複製「事業」的提問內容');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   for (const part of ['請依守則回答', '【本命十二宮】', '【流年一覽】', '官祿：官祿', '【我的問題】\n我的事業發展如何？']) expect(copied).toContain(part);
   expect(copied).not.toContain('<followups>');
@@ -118,6 +128,8 @@ test('沒有金鑰時：按快捷提問就複製整包提問內容，可以開�
   await reading.getByLabel('或自己寫問題').fill('2030 年要留意什麼？');
   await reading.getByRole('button', { name: '複製提問內容' }).click();
   await expect(reading.getByRole('status')).toContainText('已複製你的提問內容');
+  // 複製的是自己寫的問題：題目按鈕不再標示。
+  await expect(reading.locator('.chip[data-copied]')).toHaveCount(0);
   const second = await page.evaluate(() => navigator.clipboard.readText());
   expect(second.endsWith('【我的問題】\n2030 年要留意什麼？')).toBe(true);
   expect(second).toContain('2030 年（虛歲 31）：庚戌');

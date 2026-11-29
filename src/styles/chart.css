@@ -567,7 +567,9 @@
   text-align: left;
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+/* 複製模式：剛剛複製的那一個題目（features/reading/CopyPanel.tsx）。 */
+.chip[data-copied] {
   background: var(--accent);
   color: var(--accent-ink);
 }
