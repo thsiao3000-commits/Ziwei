@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ChartBoard } from '../features/chart/ChartBoard';
 import { CentreInfo } from '../features/chart/CentreInfo';
@@ -75,6 +75,49 @@ export function Print() {
     };
   }, [chartId]);
 
+  // 按了列印但瀏覽器沒有開啟列印視窗時，顯示改用分享選單的說明。
+  const [stuck, setStuck] = useState(false);
+  const stuckTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(stuckTimer.current), []);
+
+  /**
+   * 叫出瀏覽器的列印。iPhone 的 Safari 有時會忽略 window.print()（業主在 iPhone Duo 回報按了沒反應，
+   * v1.19.2），所以先用 execCommand('print')，不支援才用 window.print()。兩種都可能被瀏覽器擋下
+   *（從主畫面開啟的網站、App 的內建瀏覽器），而且擋下時不會報錯：一段時間內沒有收到 beforeprint，
+   * 就當成沒有開啟，顯示改用分享選單的說明。
+   */
+  function requestPrint() {
+    setStuck(false);
+    window.clearTimeout(stuckTimer.current);
+    let opened = false;
+    window.addEventListener(
+      'beforeprint',
+      () => {
+        opened = true;
+        window.clearTimeout(stuckTimer.current);
+        setStuck(false);
+      },
+      { once: true },
+    );
+    const viaCommand = (): boolean => {
+      try {
+        return document.execCommand('print', false);
+      } catch {
+        return false;
+      }
+    };
+    if (!viaCommand()) {
+      try {
+        window.print();
+      } catch {
+        // 被擋下：交給下面的計時器顯示說明。
+      }
+    }
+    stuckTimer.current = window.setTimeout(() => {
+      if (!opened) setStuck(true);
+    }, 1500);
+  }
+
   // 存成 PDF 時，瀏覽器用頁面標題當預設檔名。離開這一頁就還原。
   const name = loaded.status === 'ready' ? loaded.saved.input.name : '';
   useEffect(() => {
@@ -131,7 +174,7 @@ export function Print() {
           。按「列印或存成 PDF」會開啟瀏覽器的列印視窗，可以印到紙上，也可以存成 PDF 檔。
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <button type="button" onClick={() => window.print()} className="rounded-control bg-accent px-4 py-2 font-kai font-bold text-accent-ink">
+          <button type="button" onClick={requestPrint} className="rounded-control bg-accent px-4 py-2 font-kai font-bold text-accent-ink">
             列印或存成 PDF
           </button>
           <DensityControl value={density} onChange={setDensity} />
@@ -145,6 +188,10 @@ export function Print() {
             不放稱呼與出生資料
           </label>
         </div>
+        <p role="status" className={stuck ? 'mt-3 max-w-[34em] border-l-2 border-line pl-3' : ''}>
+          {stuck &&
+            '如果列印視窗沒有出現：這個瀏覽器可能不讓網頁直接叫出列印。請改用瀏覽器自己的列印，效果相同：iPhone、iPad 的 Safari 按分享的圖示，往下找「列印」；其他瀏覽器在選單裡找「列印」。從主畫面圖示或其他 App 裡開啟本站時，請先改用 Safari 或 Chrome 開啟。'}
+        </p>
         <details className="mt-3 max-w-[34em]">
           <summary className="cursor-pointer text-accent underline underline-offset-4">怎麼存成 PDF</summary>
           <p className="mt-2">在列印視窗裡不要選印表機，改選存檔：</p>

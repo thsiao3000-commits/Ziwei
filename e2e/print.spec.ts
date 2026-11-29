@@ -124,15 +124,37 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
   await expect(page.getByText('iPhone、iPad')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
-  // 按「列印或存成 PDF」會叫出瀏覽器的列印。
+  // 按「列印或存成 PDF」會叫出瀏覽器的列印：先試 execCommand('print')，不支援才用 window.print()。
   await page.evaluate(() => {
-    (window as unknown as { printed: number }).printed = 0;
+    const state = { command: 0, print: 0, commandWorks: true, fire: true };
+    (window as unknown as { printState: typeof state }).printState = state;
+    document.execCommand = () => {
+      state.command += 1;
+      if (state.commandWorks && state.fire) window.dispatchEvent(new Event('beforeprint'));
+      return state.commandWorks;
+    };
     window.print = () => {
-      (window as unknown as { printed: number }).printed += 1;
+      state.print += 1;
+      if (state.fire) window.dispatchEvent(new Event('beforeprint'));
     };
   });
-  await page.getByRole('button', { name: '列印或存成 PDF' }).click();
-  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  const printButton = page.getByRole('button', { name: '列印或存成 PDF' });
+  const stuck = page.getByText('如果列印視窗沒有出現');
+  await printButton.click();
+  expect(await page.evaluate(() => (window as unknown as { printState: { command: number; print: number } }).printState)).toMatchObject({ command: 1, print: 0 });
+  // execCommand 不支援：改用 window.print()。
+  await page.evaluate(() => ((window as unknown as { printState: { commandWorks: boolean } }).printState.commandWorks = false));
+  await printButton.click();
+  expect(await page.evaluate(() => (window as unknown as { printState: { command: number; print: number } }).printState)).toMatchObject({ command: 2, print: 1 });
+  // 列印視窗有開（收到 beforeprint）：不顯示備援說明。
+  await page.waitForTimeout(1800);
+  await expect(stuck).toHaveCount(0);
+  // 瀏覽器把列印擋下、沒有任何反應（iPhone 上遇到的情況）：說明改用分享選單裡的「列印」。
+  await page.evaluate(() => ((window as unknown as { printState: { fire: boolean } }).printState.fire = false));
+  await printButton.click();
+  await expect(stuck).toBeVisible();
+  await expect(page.getByText('按分享的圖示，往下找「列印」')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
   // 列印時：導覽列、操作區、頁尾都不印；深色主題也印成白底。
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
