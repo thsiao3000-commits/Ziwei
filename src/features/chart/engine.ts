@@ -140,6 +140,15 @@ function toPalace(astrolabe: Astrolabe, palace: IztroPalace): PalaceInfo {
  * 輸入不合法時丟出 ChartInputError，訊息可直接顯示給使用者。
  */
 export function computeChart(input: BirthInput, settings: ChartSettings): ChartData {
+  const { astrolabe, calendarDay } = buildChecked(input, settings);
+  return toChartData(input, settings, astrolabe, calendarDay);
+}
+
+/**
+ * 檢核輸入並排出 iztro 的命盤物件。運限相關的函式只需要這一步：
+ * 不必把十二宮整理成 ChartData（那一步佔了排盤大部分的時間）。
+ */
+function buildChecked(input: BirthInput, settings: ChartSettings): { astrolabe: Astrolabe; calendarDay: Astrolabe } {
   const { year, month, day } = parseDate(input.date);
 
   if (year < MIN_YEAR || year > MAX_YEAR) {
@@ -199,6 +208,10 @@ export function computeChart(input: BirthInput, settings: ChartSettings): ChartD
     }
   }
 
+  return { astrolabe, calendarDay };
+}
+
+function toChartData(input: BirthInput, settings: ChartSettings, astrolabe: Astrolabe, calendarDay: Astrolabe): ChartData {
   const palaces = astrolabe.palaces.map((palace) => toPalace(astrolabe, palace));
 
   const birthMutagens: BirthMutagen[] = [];
@@ -263,9 +276,8 @@ function toLimit(astrolabe: Astrolabe, limit: IztroLimit): LimitInfo {
  */
 export function computeHoroscope(input: BirthInput, settings: ChartSettings, date: string): HoroscopeData {
   parseDate(date);
-  // 先用 computeChart 做完整的輸入檢核。
-  computeChart(input, settings);
-  const astrolabe = build(input, settings, input.calendar === 'lunar' && input.isLeapMonth === true);
+  // 完整的輸入檢核和 computeChart 相同，但不整理十二宮。
+  const { astrolabe } = buildChecked(input, settings);
   const horoscope = astrolabe.horoscope(date);
 
   const decadalPalace = astrolabe.palaces[horoscope.decadal.index];
@@ -299,8 +311,7 @@ const LUNAR_MONTH_NAMES = ['正月', '二月', '三月', '四月', '五月', '�
  * 不經過日期，直接用 iztro 的大限、流年、流月清單。
  */
 export function computeLimits(input: BirthInput, settings: ChartSettings, selection: LimitSelection): Limits {
-  computeChart(input, settings);
-  const astrolabe = build(input, settings, input.calendar === 'lunar' && input.isLeapMonth === true);
+  const { astrolabe } = buildChecked(input, settings);
   const decadalList = astrolabe.decadalList();
 
   const decadalItem = selection.decadal === null ? undefined : decadalList[selection.decadal];
@@ -345,11 +356,10 @@ function monthLabel(item: { month: number; isLeapMonth: boolean; part: 'normal' 
  * 國曆日期由 iztro 的農曆換算取得：用那一天當出生日排一張盤，讀它的國曆日期。
  */
 export function computeMonths(input: BirthInput, settings: ChartSettings, year: number): MonthLimit[] {
-  computeChart(input, settings);
+  const { astrolabe } = buildChecked(input, settings);
   if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
     throw new ChartInputError('out_of_range', `年份請選 ${MIN_YEAR} 到 ${MAX_YEAR} 之間。`);
   }
-  const astrolabe = build(input, settings, input.calendar === 'lunar' && input.isLeapMonth === true);
   /** 農曆某一天的國曆日期。 */
   const toSolar = (lunarYear: number, month: number, day: number, isLeapMonth: boolean): string =>
     build({ name: '', gender: 'male', calendar: 'lunar', date: `${lunarYear}-${month}-${day}`, timeIndex: 6 }, {}, isLeapMonth).solarDate;
