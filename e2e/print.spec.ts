@@ -139,7 +139,7 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
     };
   });
   const printButton = page.getByRole('button', { name: '列印或存成 PDF' });
-  const stuck = page.getByText('如果列印視窗沒有出現');
+  const stuck = page.getByText('如果列印畫面沒有出現');
   await printButton.click();
   expect(await page.evaluate(() => (window as unknown as { printState: { command: number; print: number } }).printState)).toMatchObject({ command: 1, print: 0 });
   // execCommand 不支援：改用 window.print()。
@@ -153,7 +153,8 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
   await page.evaluate(() => ((window as unknown as { printState: { fire: boolean } }).printState.fire = false));
   await printButton.click();
   await expect(stuck).toBeVisible();
-  await expect(page.getByText('按分享的圖示，往下找「列印」')).toBeVisible();
+  await expect(page.getByText('把分享面板往上滑')).toBeVisible();
+  await expect(page.getByText('不要用分享面板最上面「選項」裡的 PDF')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
   // 列印時：導覽列、操作區、頁尾都不印；深色主題也印成白底。

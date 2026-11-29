@@ -31,7 +31,14 @@ const PDF_HINTS: readonly (readonly [string, string])[] = [
   ['電腦的 Chrome、Edge', '「目的地」選「另存為 PDF」，再按「儲存」。'],
   ['Mac 的 Safari', '列印視窗下方的「PDF」選單，選「儲存為 PDF」。'],
   ['Android 的 Chrome', '印表機選「儲存為 PDF」，再按下載的圖示。'],
-  ['iPhone、iPad', '在列印選項的畫面按分享的圖示，選「儲存到檔案」。'],
+  ['iPhone、iPad', '先按 Safari 的分享圖示，往上滑找到「列印」；進到列印選項的畫面後，再按上方的分享圖示，選「儲存到檔案」。'],
+];
+
+/** 按鈕叫不出列印時，改走 Safari 分享面板的步驟（一般 iPhone 的操作；iPhone Duo 由業主回報需要走這條路）。 */
+const SHARE_STEPS: readonly string[] = [
+  '按 Safari 的分享圖示（方框加向上的箭頭）。',
+  '把分享面板往上滑，略過上面的聯絡人與 App 圖示，在下面的清單裡找「列印」。清單裡沒有的話，捲到最底按「編輯動作…」把它加進去。',
+  '要存成 PDF：進到列印選項的畫面後，再按一次上方的分享圖示，選「儲存到檔案」。',
 ];
 
 /** ISO 時間的日期部分，寫成 2026/11/29。 */
@@ -188,10 +195,21 @@ export function Print() {
             不放稱呼與出生資料
           </label>
         </div>
-        <p role="status" className={stuck ? 'mt-3 max-w-[34em] border-l-2 border-line pl-3' : ''}>
-          {stuck &&
-            '如果列印視窗沒有出現：這個瀏覽器可能不讓網頁直接叫出列印。請改用瀏覽器自己的列印，效果相同：iPhone、iPad 的 Safari 按分享的圖示，往下找「列印」；其他瀏覽器在選單裡找「列印」。從主畫面圖示或其他 App 裡開啟本站時，請先改用 Safari 或 Chrome 開啟。'}
-        </p>
+        <div role="status" className={stuck ? 'mt-3 max-w-[34em] border-l-2 border-line pl-3' : ''}>
+          {stuck && (
+            <>
+              <p>如果列印畫面沒有出現：這個瀏覽器不讓網頁直接叫出列印（iPhone 的 Safari 會這樣）。請改用瀏覽器自己的列印，印出來的內容相同：</p>
+              <ol className="mt-1 grid list-decimal gap-1 pl-5">
+                {SHARE_STEPS.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              <p className="mt-1 text-sm text-ink-muted">
+                不要用分享面板最上面「選項」裡的 PDF：那會把導覽列與這些說明一起印進去。其他瀏覽器請在它的選單裡找「列印」。
+              </p>
+            </>
+          )}
+        </div>
         <details className="mt-3 max-w-[34em]">
           <summary className="cursor-pointer text-accent underline underline-offset-4">怎麼存成 PDF</summary>
           <p className="mt-2">在列印視窗裡不要選印表機，改選存檔：</p>
