@@ -26,6 +26,14 @@ const INCOMPLETE_TEXT: Record<NonNullable<AssistantMessage['incomplete']>, strin
   interrupted: '這則回覆中途中斷，以上是已經收到的內容。',
 };
 
+/** 各種裝置在列印視窗裡存成 PDF 的做法。瀏覽器自己產生 PDF：文字可選取，本站不必另外嵌字型。 */
+const PDF_HINTS: readonly (readonly [string, string])[] = [
+  ['電腦的 Chrome、Edge', '「目的地」選「另存為 PDF」，再按「儲存」。'],
+  ['Mac 的 Safari', '列印視窗下方的「PDF」選單，選「儲存為 PDF」。'],
+  ['Android 的 Chrome', '印表機選「儲存為 PDF」，再按下載的圖示。'],
+  ['iPhone、iPad', '在列印選項的畫面按分享的圖示，選「儲存到檔案」。'],
+];
+
 /** ISO 時間的日期部分，寫成 2026/11/29。 */
 function dateOf(iso: string): string {
   const [year, month, day] = iso.slice(0, 10).split('-');
@@ -120,11 +128,11 @@ export function Print() {
         <p className="mt-3 max-w-[34em]">
           下面就是會印出來的內容：本命盤，以及這張命盤存在這台裝置上的
           {conversations.length > 0 ? ` ${conversations.length} 段對話` : '對話（目前沒有）'}
-          。按「列印」會開啟瀏覽器的列印視窗，可以印到紙上，也可以選「另存為 PDF」。
+          。按「列印或存成 PDF」會開啟瀏覽器的列印視窗，可以印到紙上，也可以存成 PDF 檔。
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
           <button type="button" onClick={() => window.print()} className="rounded-control bg-accent px-4 py-2 font-kai font-bold text-accent-ink">
-            列印
+            列印或存成 PDF
           </button>
           <DensityControl value={density} onChange={setDensity} />
           <label className="flex items-center gap-2">
@@ -137,6 +145,18 @@ export function Print() {
             不放稱呼與出生資料
           </label>
         </div>
+        <details className="mt-3 max-w-[34em]">
+          <summary className="cursor-pointer text-accent underline underline-offset-4">怎麼存成 PDF</summary>
+          <p className="mt-2">在列印視窗裡不要選印表機，改選存檔：</p>
+          <ul className="mt-1 grid list-disc gap-1 pl-5">
+            {PDF_HINTS.map(([device, how]) => (
+              <li key={device}>
+                <span className="font-kai font-bold">{device}</span>：{how}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-ink-muted">各瀏覽器的版本不同，選項的名稱可能略有出入。存出來的 PDF 文字可以選取與搜尋。</p>
+        </details>
         <p className="mt-3 max-w-[34em] text-sm text-ink-muted">
           用「複製到 ChatGPT／Claude」問的回覆沒有存在本站，不會印出來。合盤的對話請到合盤頁匯出。列印在你的瀏覽器裡完成，本站不送出任何資料。
           {anonymous && '對話的內文不會自動改寫：提問或回覆裡如果寫到稱呼或生日，仍然會印出來。'}

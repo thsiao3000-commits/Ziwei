@@ -93,7 +93,7 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
   await reading.getByRole('button', { name: '事業', exact: true }).click();
   await expect(reading.getByText('事業看官祿宮廉貞天府。')).toBeVisible();
 
-  await page.getByRole('link', { name: '列印命盤與解讀' }).click();
+  await page.getByRole('link', { name: '列印或存成 PDF' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '列印命盤與解讀' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('存在這台裝置上的 2 段對話')).toBeVisible();
   await expect(page).toHaveTitle('紫微命盤-小明');
@@ -118,14 +118,20 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(results.violations).toEqual([]);
 
-  // 按「列印」會叫出瀏覽器的列印。
+  // 說明各種裝置怎麼在列印視窗裡存成 PDF；這一段不會印出來。
+  await page.getByText('怎麼存成 PDF').click();
+  await expect(page.getByText('「目的地」選「另存為 PDF」')).toBeVisible();
+  await expect(page.getByText('iPhone、iPad')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  // 按「列印或存成 PDF」會叫出瀏覽器的列印。
   await page.evaluate(() => {
     (window as unknown as { printed: number }).printed = 0;
     window.print = () => {
       (window as unknown as { printed: number }).printed += 1;
     };
   });
-  await page.getByRole('button', { name: '列印', exact: true }).click();
+  await page.getByRole('button', { name: '列印或存成 PDF' }).click();
   expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
 
   // 列印時：導覽列、操作區、頁尾都不印；深色主題也印成白底。
@@ -159,7 +165,7 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
 
 test('列印：沒有對話時只印命盤並說明；找不到命盤時說明', async ({ page }) => {
   await castChart(page);
-  await page.getByRole('link', { name: '列印命盤與解讀' }).click();
+  await page.getByRole('link', { name: '列印或存成 PDF' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '列印命盤與解讀' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('這張命盤還沒有存在本站的解讀。')).toBeVisible();
   await expect(page.getByText('用「複製到 ChatGPT／Claude」問的回覆沒有存在本站，不會印出來。')).toBeVisible();
