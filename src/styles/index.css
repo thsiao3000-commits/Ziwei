@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './tokens.css';
 @import './chart.css';
+@import './print.css';
 
 /* 把語意 token 接到 Tailwind：bg-bg、text-ink、border-line、font-kai … */
 /* 命盤頁的左右兩欄（split:）只給電腦：寬 1024px 以上，而且主要的指標裝置是滑鼠或觸控板。

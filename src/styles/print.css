@@ -1,0 +1,77 @@
+/*
+ * 列印（pages/Print.tsx，v1.19.0）。任何頁面按瀏覽器的列印都會套用：
+ * 一律用淺色、白底，拿掉導覽列等只屬於螢幕的東西（元件上的 print:hidden）。
+ */
+
+@page {
+  margin: 14mm 12mm;
+}
+
+@media print {
+  /* 深色主題也印成白底藍字：色值同 tokens.css 的淺色主題，底色改成純白。 */
+  :root,
+  :root[data-theme='dark'],
+  :root:not([data-theme='light']) {
+    color-scheme: light;
+    --bg: #fff;
+    --surface: var(--moon);
+    --ink: var(--indigo);
+    --ink-muted: #47536d;
+    --line: var(--cobalt);
+    --line-soft: #b9c6dc;
+    --accent: var(--cobalt);
+    --accent-ink: var(--porcelain);
+    --danger: #b52f26;
+    --ziwei: var(--ziwei-purple);
+    --hua-lu-bg: var(--gamboge);
+    --hua-lu-ink: var(--indigo);
+    --hua-quan: #236a9b;
+    --hua-ke: #23745c;
+    --hua-ji: #b52f26;
+  }
+
+  html {
+    font-size: 14px;
+  }
+
+  /* 四化標記靠底色區分：瀏覽器預設不印背景，要明確要求。 */
+  .print-sheet {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* 命盤自己一頁，置中，寬度留給完整密度時變高的命盤。 */
+  .print-board {
+    max-width: 165mm;
+    margin-inline: auto;
+    break-inside: avoid;
+    break-after: page;
+  }
+
+  .print-conversation:first-of-type {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .print-sheet .reading-prose {
+    max-width: none;
+  }
+
+  /* 標題與提問不要孤零零留在頁尾。 */
+  .print-sheet h2,
+  .print-sheet .reading-prose :is(h1, h2, h3, h4),
+  .print-question {
+    break-after: avoid;
+  }
+
+  .print-question,
+  .print-sheet .reading-prose :is(li, blockquote, pre, tr) {
+    break-inside: avoid;
+  }
+
+  .print-sheet p {
+    orphans: 3;
+    widows: 3;
+  }
+}

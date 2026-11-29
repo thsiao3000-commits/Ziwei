@@ -19,7 +19,7 @@ function navClass({ isActive }: { isActive: boolean }): string {
 export function AppShell() {
   useFixedRepair();
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col print:block print:min-h-0">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-10 focus:rounded-control focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
@@ -27,7 +27,7 @@ export function AppShell() {
         跳到主要內容
       </a>
 
-      <header className="border-b border-line">
+      <header className="border-b border-line print:hidden">
         <div className="flex w-full max-w-[1800px] items-center gap-x-10 px-4 py-3 md:px-5">
           <div className="flex items-baseline gap-2">
             <NavLink to="/" className="font-kai text-[1.5rem] font-bold leading-none text-ink">
@@ -49,11 +49,11 @@ export function AppShell() {
 
       <UpdateBanner />
 
-      <main id="main" className="w-full max-w-[1800px] flex-1 px-4 py-6 md:px-5 md:py-8">
+      <main id="main" className="w-full max-w-[1800px] flex-1 px-4 py-6 md:px-5 md:py-8 print:max-w-none print:p-0">
         <Outlet />
       </main>
 
-      <footer className="w-full max-w-[1800px] px-4 pb-[calc(var(--bottom-nav-height)+1.5rem)] pt-6 text-sm text-ink-muted md:px-5 md:pb-8">
+      <footer className="w-full max-w-[1800px] px-4 pb-[calc(var(--bottom-nav-height)+1.5rem)] pt-6 text-sm text-ink-muted md:px-5 md:pb-8 print:hidden">
         <p className="max-w-[34em]">
           紫微斗數解讀僅供自我了解與參考，不能取代醫療、法律或財務專業意見。
         </p>
@@ -63,7 +63,7 @@ export function AppShell() {
       {/* 手機用底部導覽列 */}
       <nav
         aria-label="主要導覽"
-        className="fixed inset-x-0 bottom-0 z-30 flex h-[var(--bottom-nav-height)] items-stretch border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-[var(--bottom-nav-height)] items-stretch border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
         {NAV.map((item) => (
           <NavLink

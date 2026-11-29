@@ -306,9 +306,12 @@ function ChartView({ saved, chart, fresh, onRecast, pendingAsk }: ReadyProps) {
               />
               不放稱呼與出生資料
             </label>
+            <Link to={`/print/${saved.id}`} state={{ anonymous }} className="rounded-control border border-line px-3 py-1 font-kai">
+              列印命盤與解讀
+            </Link>
           </div>
           <p className="mt-2 max-w-[34em] text-sm text-ink-muted">
-            命盤圖依目前的顯示密度、選中的宮位與運限產生。要傳給別人時，可以勾選「不放稱呼與出生資料」；這個選項也套用在匯出的對話。
+            命盤圖依目前的顯示密度、選中的宮位與運限產生。要傳給別人時，可以勾選「不放稱呼與出生資料」；這個選項也套用在匯出的對話與列印。「列印命盤與解讀」會把本命盤和這張盤的所有對話排成一份，可以印出來或存成 PDF。
           </p>
           <p aria-live="polite" className={`mt-1 min-h-[1.6em] text-sm ${exportNote?.failed ? 'text-danger' : 'text-ink-muted'}`}>
             {exportNote?.text}
