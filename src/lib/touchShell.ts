@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useSyncExternalStore, type RefObject } from 'react';
 
 /**
  * 觸控裝置的外殼版面（v1.19.4，樣式在 styles/shell.css）要靠程式補的兩件事。
@@ -12,6 +12,8 @@ import { useEffect, type RefObject } from 'react';
  * 電腦（滑鼠）不套用外殼版面，兩件事都不做。
  */
 const TOUCH_QUERY = '(pointer: coarse)';
+/** 觸控裝置而且寬 768px 以上（Tailwind 的 md）：導覽在頂部列，沒有底部導覽列。 */
+const TOP_NAV_QUERY = '(pointer: coarse) and (min-width: 48rem)';
 const DELAYS = [150, 500, 1000] as const;
 /** 等鍵盤收起的動畫，也讓焦點有時間移到下一個欄位。 */
 const KEYBOARD_DELAY = 350;
@@ -30,6 +32,21 @@ function nudge(scroller: HTMLElement) {
 
 function isField(element: Element | null): boolean {
   return element !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName);
+}
+
+function subscribeTopNav(onChange: () => void) {
+  const query = window.matchMedia(TOP_NAV_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+/**
+ * 頂部列要不要固定在內容區外面（v1.19.5，業主回報 iPhone Duo 內螢幕橫向時頂部的導覽會被捲走）。
+ * 觸控裝置寬 768px 以上時導覽在頂部列：把它排在內容區上面，和底部導覽列一樣不靠固定定位。
+ * 比較窄時頂部列只有站名，導覽在底部，頂部列照舊跟著內容捲走，把畫面留給內容。
+ */
+export function useTopNavPinned(): boolean {
+  return useSyncExternalStore(subscribeTopNav, () => window.matchMedia(TOP_NAV_QUERY).matches);
 }
 
 export function useTouchShell(scroller: RefObject<HTMLElement | null>) {

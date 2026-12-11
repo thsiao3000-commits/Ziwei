@@ -104,6 +104,9 @@ function shellState(target: Page) {
       navShown: navStyle.display !== 'none',
       navTop: Math.round(nav.getBoundingClientRect().top),
       navBottom: Math.round(nav.getBoundingClientRect().bottom),
+      // 頂部列：在內容區裡（跟著捲走）還是排在內容區上面（固定）。
+      headerInScroller: scroller.contains(document.querySelector('header')),
+      headerTop: Math.round(document.querySelector('header')!.getBoundingClientRect().top),
       viewport: window.innerHeight,
     };
   });
@@ -122,12 +125,16 @@ test('觸控裝置用外殼版面：只有內容區捲動，底部導覽列不�
   let state = await shellState(touch);
   expect(state).toMatchObject({ scrollerOverflow: 'auto', navPosition: 'static', navShown: true, navBottom: 580, windowY: 0 });
   expect(state.scrollerBottom).toBe(state.navTop);
+  // 導覽列那一列高 44px（這裡沒有 iPhone 的底部安全區）。
+  expect(state.navBottom - state.navTop).toBe(44);
 
   // 整頁捲不動；捲內容區時導覽列留在原位。
   await touch.evaluate(() => window.scrollTo(0, 400));
   await scrollPageTo(touch, 400);
   state = await shellState(touch);
   expect(state).toMatchObject({ windowY: 0, scrollerY: 400, navBottom: 580 });
+  // 窄螢幕的頂部列只有站名，照舊跟著內容捲走。
+  expect(state).toMatchObject({ headerInScroller: true, headerTop: -400 });
 
   // 業主回報的操作：外螢幕 → 展開（內螢幕直向、橫向）→ 在內螢幕捲動 → 摺回外螢幕。
   await touch.setViewportSize({ width: 669, height: 867 });
@@ -136,6 +143,16 @@ test('觸控裝置用外殼版面：只有內容區捲動，底部導覽列不�
   await scrollPageTo(touch, 300);
   // 768px 以上導覽改在頂部列，底部導覽列不顯示；內容區仍然是唯一會捲動的地方。
   expect(await shellState(touch)).toMatchObject({ navShown: false, scrollerOverflow: 'auto', scrollerBottom: 669, windowY: 0 });
+  // 頂部列排在內容區上面，內容捲動時留在畫面頂端（業主回報 iPhone Duo 內螢幕橫向時導覽被捲走，v1.19.5）。
+  expect(await shellState(touch)).toMatchObject({ headerInScroller: false, headerTop: 0, scrollerY: 300 });
+  const topNav = touch.getByRole('navigation', { name: '主要導覽' }).locator('visible=true');
+  await expect(topNav.getByRole('link', { name: '設定' })).toBeInViewport({ ratio: 1 });
+  // 在頁面中段換頁：新的一頁從頂端開始。
+  await topNav.getByRole('link', { name: '名詞' }).click();
+  await expect(touch.getByRole('heading', { level: 1, name: '名詞小辭典' })).toBeVisible();
+  expect(await shellState(touch)).toMatchObject({ scrollerY: 0, headerTop: 0 });
+  await topNav.getByRole('link', { name: '排盤' }).click();
+  await expect(touch.getByRole('heading', { level: 1, name: '排出命盤' })).toBeVisible();
   await touch.setViewportSize({ width: 382, height: 580 });
   await touch.waitForTimeout(1200);
   state = await shellState(touch);
@@ -182,5 +199,13 @@ test('觸控裝置用外殼版面：只有內容區捲動，底部導覽列不�
   await expect(page.getByRole('heading', { level: 1, name: '排出命盤' })).toBeVisible();
   await scrollPageTo(page, 300);
   expect(await shellState(page)).toMatchObject({ scrollerOverflow: 'visible', navPosition: 'fixed', navBottom: 700, windowY: 300, scrollerY: 0 });
+  // 換頁後一樣從頂端開始。
+  await page.locator('.app-bottom-nav').getByRole('link', { name: '名詞' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '名詞小辭典' })).toBeVisible();
+  expect(await shellState(page)).toMatchObject({ windowY: 0 });
+  // 電腦的寬視窗：頂部列在頁面裡，跟著整頁捲走（沒有改）。
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await scrollPageTo(page, 200);
+  expect(await shellState(page)).toMatchObject({ headerInScroller: true, headerTop: -200, windowY: 200 });
 });
 

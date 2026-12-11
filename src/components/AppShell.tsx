@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { NavLink, Outlet } from 'react-router';
-import { useTouchShell } from '../lib/touchShell';
+import { useScrollTopOnNavigate } from '../lib/pageScroll';
+import { useTopNavPinned, useTouchShell } from '../lib/touchShell';
 import { APP_VERSION } from '../lib/version';
 import { UpdateBanner } from './UpdateBanner';
 
@@ -20,6 +21,30 @@ function navClass({ isActive }: { isActive: boolean }): string {
 export function AppShell() {
   const scroller = useRef<HTMLDivElement>(null);
   useTouchShell(scroller);
+  useScrollTopOnNavigate(scroller);
+  const topNavPinned = useTopNavPinned();
+  // 頂部列只畫一次：觸控裝置寬 768px 以上排在內容區上面（不會被捲走），其他情況放在內容區裡。
+  const header = (
+    <header className="shrink-0 border-b border-line print:hidden">
+      <div className="flex w-full max-w-[1800px] items-center gap-x-10 px-4 py-3 md:px-5">
+        <div className="flex items-baseline gap-2">
+          <NavLink to="/" className="font-kai text-[1.5rem] font-bold leading-none text-ink">
+            紫微命盤
+          </NavLink>
+          <span className="text-sm leading-none text-ink-muted" data-testid="app-version">
+            {APP_VERSION}
+          </span>
+        </div>
+        <nav aria-label="主要導覽" className="hidden gap-1 md:flex">
+          {NAV.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+    </header>
+  );
   return (
     <div className="app-shell flex min-h-dvh flex-col print:block print:min-h-0">
       <a
@@ -29,27 +54,11 @@ export function AppShell() {
         跳到主要內容
       </a>
 
+      {topNavPinned && header}
+
       {/* 觸控裝置上只有這一塊會捲動，底部導覽列排在它下面（styles/shell.css）；電腦上它只是一層外框，照舊整頁捲動。 */}
       <div ref={scroller} data-scroller className="app-scroller flex flex-1 flex-col print:block">
-        <header className="border-b border-line print:hidden">
-          <div className="flex w-full max-w-[1800px] items-center gap-x-10 px-4 py-3 md:px-5">
-            <div className="flex items-baseline gap-2">
-              <NavLink to="/" className="font-kai text-[1.5rem] font-bold leading-none text-ink">
-                紫微命盤
-              </NavLink>
-              <span className="text-sm leading-none text-ink-muted" data-testid="app-version">
-                {APP_VERSION}
-              </span>
-            </div>
-            <nav aria-label="主要導覽" className="hidden gap-1 md:flex">
-              {NAV.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
-                  {item.label}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
-        </header>
+        {!topNavPinned && header}
 
         <UpdateBanner />
 
@@ -68,7 +77,7 @@ export function AppShell() {
       {/* 手機用底部導覽列。電腦的窄視窗固定在畫面底部；觸控裝置是外殼的最後一列，不靠固定定位。 */}
       <nav
         aria-label="主要導覽"
-        className="app-bottom-nav fixed inset-x-0 bottom-0 z-30 flex h-[var(--bottom-nav-height)] items-stretch border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+        className="app-bottom-nav fixed inset-x-0 bottom-0 z-30 flex h-[var(--bottom-nav-height)] items-stretch border-t border-line bg-bg pb-[var(--bottom-nav-safe)] md:hidden print:hidden"
       >
         {NAV.map((item) => (
           <NavLink

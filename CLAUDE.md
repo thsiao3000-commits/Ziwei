@@ -68,8 +68,8 @@ pnpm preview      # 以 /Ziwei/ 子路徑預覽 dist/
 - 四化標記同時有文字與顏色
 - 手機優先，寬 360px 要可用
 - 表單欄位（`select`、`input`、`textarea`）字級不可小於 16px：iPhone 的 Safari 會自動放大整頁
-- 觸控裝置用外殼版面（`styles/shell.css`，`HANDOFF.md` 第 8.3 節）：整頁不捲動，只有 `AppShell` 的內容區（`.app-scroller`）捲動，底部導覽列是排在它下面的一般區塊。不要用 `window.scrollTo`、`window.scrollY` 處理捲動（觸控裝置上沒有作用），用 `scrollIntoView`；不要把導覽列改回固定定位（iPhone Duo 摺疊後會跑掉）
-- 底部導覽列的高度是 `--bottom-nav-height`（含 iPhone 的安全區）；貼在手機底部的元素與頁尾用 `--bottom-nav-overlap` 讓出它蓋住的高度（外殼版面裡是 0）。不要寫死像素
+- 觸控裝置用外殼版面（`styles/shell.css`，`HANDOFF.md` 第 8.3 節）：整頁不捲動，只有 `AppShell` 的內容區（`.app-scroller`）捲動，底部導覽列是排在它下面的一般區塊；寬 768px 以上頂部列也排在內容區上面，不會被捲走。不要用 `window.scrollTo`、`window.scrollY` 處理捲動（觸控裝置上沒有作用），用 `scrollIntoView`；不要把導覽列改回固定定位（iPhone Duo 摺疊後會跑掉）。換頁後回到頁面頂端由 `lib/pageScroll.ts` 統一處理，頁面不用自己做
+- 底部導覽列的高度是 `--bottom-nav-height`（那一列 44px，加 iPhone 底部安全區的四成；業主要求改矮，不要加回去）；貼在手機底部的元素與頁尾用 `--bottom-nav-overlap` 讓出它蓋住的高度（外殼版面裡是 0）。不要寫死像素
 - 電腦版內容靠左、最寬 1800px（和業主的 Stock 網站一致），不要把內容置中在窄欄裡
 - 改完介面後截圖（桌機與手機）自我檢查
 - E2E 要量頁面有沒有水平溢出、或要捲動頁面時，用 `e2e/layout.ts` 的函式：觸控裝置上捲動的是內容區，量整頁永遠是「沒有溢出」
