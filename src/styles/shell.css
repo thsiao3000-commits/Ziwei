@@ -1,0 +1,59 @@
+/*
+ * 觸控裝置的外殼版面（v1.19.4）。
+ *
+ * 原本是整頁捲動，底部導覽列用 position: fixed 釘在畫面底部。iPhone Duo 上「外螢幕 → 展開 → 在內螢幕
+ * 捲動 → 摺回外螢幕」之後，iOS 不再把固定定位的元素留在畫面上，導覽列會跟著內容被捲走、停在畫面中間
+ *（業主回報；業主的 Stock 網站同樣的問題用同樣的做法修好）。
+ *
+ * 所以觸控裝置改成：整頁不捲動，只有 .app-scroller 這一塊捲；底部導覽列是排在它下面的一般區塊，
+ * 位置由版面決定，不靠固定定位。電腦（滑鼠）維持整頁捲動。
+ *
+ * 只套用在螢幕上（screen）：手機列印時要讓內容照一般文件往下排，不然只印得出一個畫面的高度。
+ * 元件在 components/AppShell.tsx，要用程式補的部分在 lib/touchShell.ts。
+ */
+@media screen and (pointer: coarse) {
+  :root {
+    /* 導覽列不再蓋在內容上，貼底的元素與頁尾不必再讓出它的高度。 */
+    --bottom-nav-overlap: 0px;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    min-height: 0;
+  }
+
+  .app-shell {
+    height: 100%;
+    min-height: 0;
+  }
+
+  /* position: relative：讓裡面絕對定位的元素（給報讀器用的 sr-only，例如隱藏的單選鈕）以內容區為基準。
+     不然它們以整頁為基準、不跟著內容捲動，焦點移到它們身上時內容區也不會捲過去（E2E 有檢查）。 */
+  .app-scroller {
+    position: relative;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  /* 內容比畫面高時要捲動，不是把各區塊壓扁。 */
+  .app-scroller > * {
+    flex-shrink: 0;
+  }
+
+  .app-bottom-nav {
+    position: static;
+    flex: none;
+  }
+}

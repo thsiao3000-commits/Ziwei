@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { overflowX } from './layout';
 
 const CURRENT = `v${(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version}`;
 
@@ -126,7 +127,7 @@ test('寬螢幕：我的命盤、名詞、流月財運一覽用到右邊的空�
     await page.getByRole('button', { name: '排出命盤' }).click();
     await expect(page.getByRole('heading', { level: 1, name: `${name}的命盤` })).toBeVisible();
   }
-  const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  const noOverflow = async () => expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   // 流月財運一覽：說明在左，表格在右
   await page.getByRole('link', { name: '流月財運一覽' }).click();

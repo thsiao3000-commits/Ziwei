@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { overflowX } from './layout';
 
 // 假字串，不是任何真實金鑰。虛構的測試生日。
 const FAKE_KEY = 'fake-key-for-e2e-0000000000000-wxyz';
@@ -29,7 +30,7 @@ async function scan(page: Page, label: string) {
   }));
   expect(summary, `${label} 的無障礙檢查`).toEqual([]);
   // 頁面不可比視窗寬：手機上一旦水平溢出，按鈕會跑到看不到的地方。
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await overflowX(page);
   expect(overflow, `${label} 不應水平溢出`).toBeLessThanOrEqual(0);
 }
 

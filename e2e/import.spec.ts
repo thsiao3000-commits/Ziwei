@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { overflowX } from './layout';
 
 // 假字串，不是任何真實金鑰。虛構的測試生日。
 const FAKE_KEY = 'fake-key-for-e2e-0000000000000-wxyz';
@@ -113,7 +114,7 @@ test('選圖 → 說明會送出什麼 → 讀取 → 帶進表單並比對 → 
   await page.screenshot({ path: testInfo.outputPath('import.png'), fullPage: true });
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes[0]?.target.join(' ')}`)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   // 核對後排盤：命盤由程式排出
   await page.getByRole('button', { name: '排出命盤' }).click();

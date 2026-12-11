@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { overflowX } from './layout';
 
 // 假字串，不是任何真實金鑰。虛構的測試生日。
 const FAKE_KEY = 'fake-key-for-e2e-0000000000000-wxyz';
@@ -71,13 +72,13 @@ test('流月財運一覽：預設今年，十二個流月的落點由程式算�
   expect(copied).toContain('臘月');
   expect(copied).toContain('沒有統計驗證');
   expect(copied).not.toContain('小明');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath('months.png'), fullPage: true });
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes[0]?.target.join(' ')}`)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
 });
 
 test('流月財運一覽：請 AI 判讀時送出程式算好的流月表與那一年的流年', async ({ page }) => {

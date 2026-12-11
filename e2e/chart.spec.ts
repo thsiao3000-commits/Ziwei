@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { overflowX, scrollPageTo } from './layout';
 
 const ALLOWED_HOSTS = new Set(['127.0.0.1', 'api.openai.com', 'api.anthropic.com', 'api.groq.com']);
 
@@ -48,7 +49,7 @@ test('填表單 → 命盤出現 → 點宮位看到三方四正', async ({ page
   await page.screenshot({ path: testInfo.outputPath('chart.png'), fullPage: true });
 
   // 頁面不可比視窗寬（橫向捲動列必須留在自己的容器裡）。
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = await overflowX(page);
   expect(overflow).toBeLessThanOrEqual(0);
 
   await soul.click();
@@ -237,7 +238,7 @@ test('命盤頁：只有電腦分左右兩欄；平板與摺疊手機橫向上�
     below: target.locator('#reading-section'),
   });
   async function measure(target: Page) {
-    await target.evaluate(() => window.scrollTo(0, 0));
+    await scrollPageTo(target, 0);
     const box = (await parts(target).board.boundingBox())!;
     return { bottom: box.y + box.height, right: box.x + box.width, width: box.width };
   }
@@ -265,7 +266,7 @@ test('命盤頁：只有電腦分左右兩欄；平板與摺疊手機橫向上�
     const size = await measure(touch);
     expect(size.width).toBeGreaterThanOrEqual(360);
     if (fits) expect(size.bottom, `${width}×${height}`).toBeLessThanOrEqual(height);
-    expect(await touch.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    expect(await overflowX(touch)).toBeLessThanOrEqual(0);
     // 截圖前等進場動畫跑完。
     if (process.env.SHOT_DIR) await touch.waitForTimeout(2500);
     if (process.env.SHOT_DIR) await touch.screenshot({ path: `${process.env.SHOT_DIR}/chart-touch-${width}x${height}.png` });
@@ -273,18 +274,20 @@ test('命盤頁：只有電腦分左右兩欄；平板與摺疊手機橫向上�
   // 一般手機橫向（高度不夠）：不縮命盤，維持撐滿寬度。
   await touch.setViewportSize({ width: 852, height: 393 });
   expect((await measure(touch)).width).toBeGreaterThan(700);
-  // 旋轉之後替使用者把頁面捲 1px 再捲回來（iOS Safari 才會把固定在底部的元素排回原位），捲動位置不變。
+  // 旋轉之後替使用者把內容區捲 1px 再捲回來（iOS Safari 才會把貼在底部的提問輸入列排回原位），捲動位置不變。
+  const scrollerTop = () => touch.evaluate(() => document.querySelector('[data-scroller]')!.scrollTop);
   await touch.setViewportSize({ width: 669, height: 951 });
-  await touch.evaluate(() => window.scrollTo(0, 300));
+  await scrollPageTo(touch, 300);
   await touch.waitForTimeout(1300);
   await touch.evaluate(() => {
     (window as unknown as { __scrolls: number }).__scrolls = 0;
-    window.addEventListener('scroll', () => ((window as unknown as { __scrolls: number }).__scrolls += 1));
+    document.querySelector('[data-scroller]')!.addEventListener('scroll', () => ((window as unknown as { __scrolls: number }).__scrolls += 1));
   });
   await touch.setViewportSize({ width: 860, height: 669 });
-  await touch.evaluate(() => window.scrollTo(0, 300));
+  await scrollPageTo(touch, 300);
   await touch.waitForTimeout(1500);
   expect(await touch.evaluate(() => (window as unknown as { __scrolls: number }).__scrolls)).toBeGreaterThanOrEqual(2);
-  expect(await touch.evaluate(() => window.scrollY)).toBe(300);
+  expect(await scrollerTop()).toBe(300);
+  expect(await touch.evaluate(() => window.scrollY), '整頁不捲動').toBe(0);
   await context.close();
 });

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { overflowX } from './layout';
 
 // 假字串，不是任何真實金鑰。
 const FAKE_KEY = 'fake-key-for-e2e-0000000000000-wxyz';
@@ -230,7 +231,7 @@ test('新手使用指南：沒有金鑰時預設展開，七個步驟，連結�
   await expect(guide.getByRole('heading', { level: 3, name: /第 3 步：\s*取得並貼上 API 金鑰/ })).toBeVisible();
   await expect(guide.getByText('命盤由排盤程式計算，AI 只負責解讀，不會更動盤上的星曜。')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('guide.png'), fullPage: true });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   await guide.locator('summary').click();
   await expect(guide.locator('ol').first()).toBeHidden();
@@ -272,7 +273,7 @@ test('寬螢幕的設定頁：指南三段並排、設定區分左右兩欄，�
   expect(Math.abs((await box(notes)).y - (await box(paste)).y)).toBeLessThan(4);
   // 用到畫面右半邊
   expect((await box(notes)).x).toBeGreaterThan(1100);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: testInfo.outputPath('settings-1920.png'), fullPage: true });
 
   // 1100：維持單欄

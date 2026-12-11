@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { overflowX } from './layout';
 
 // 假字串，不是任何真實金鑰。虛構的測試生日。
 const FAKE_KEY = 'fake-key-for-e2e-0000000000000-wxyz';
@@ -114,7 +115,7 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
   await expect(sheet.getByText('claude-sonnet-5-5').first()).toBeVisible();
   await expect(sheet.getByText('僅供自我了解與參考')).toBeVisible();
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(results.violations).toEqual([]);
 
@@ -122,7 +123,7 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
   await page.getByText('怎麼存成 PDF').click();
   await expect(page.getByText('「目的地」選「另存為 PDF」')).toBeVisible();
   await expect(page.getByText('iPhone、iPad')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   // 按「列印或存成 PDF」會叫出瀏覽器的列印：先試 execCommand('print')，不支援才用 window.print()。
   await page.evaluate(() => {
@@ -155,7 +156,7 @@ test('列印命盤與解讀：一頁列出本命盤與所有對話，列印時�
   await expect(stuck).toBeVisible();
   await expect(page.getByText('把分享面板往上滑')).toBeVisible();
   await expect(page.getByText('不要用分享面板最上面「選項」裡的 PDF')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   // 列印時：導覽列、操作區、頁尾都不印；深色主題也印成白底。
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { overflowX } from './layout';
 
 async function castChart(page: Page) {
   await page.goto('./');
@@ -37,7 +38,7 @@ test('名詞小辭典：瀏覽、搜尋、沒有結果', async ({ page }, testIn
   await search.fill('');
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes[0]?.target.join(' ')}`)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
 });
 
 test('盤上的名詞可以點：就地顯示說明，並可連到辭典', async ({ page }) => {

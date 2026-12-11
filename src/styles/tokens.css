@@ -26,8 +26,11 @@
   /* 內文行長 30–36 個中文字 */
   --measure: 34em;
 
-  /* 手機底部導覽列的高度（含 iPhone 底部的安全區）。固定在它上方的元素都用這個值，才不會互相蓋住。 */
+  /* 手機底部導覽列的高度（含 iPhone 底部的安全區）。 */
   --bottom-nav-height: calc(3rem + env(safe-area-inset-bottom, 0px));
+  /* 導覽列蓋住畫面底部多高。貼在底部的元素與頁尾用這個值讓位，才不會被蓋住。
+     電腦的窄視窗：導覽列固定在畫面上，等於它的高度；觸控裝置的外殼版面：導覽列不蓋內容，是 0（styles/shell.css）。 */
+  --bottom-nav-overlap: var(--bottom-nav-height);
 }
 
 /* 青花（淺色） */

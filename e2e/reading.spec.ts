@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { overflowX } from './layout';
 
 // 假字串，不是任何真實金鑰。虛構的測試生日。
 const FAKE_KEY = 'fake-key-for-e2e-0000000000000-wxyz';
@@ -134,7 +135,7 @@ test('沒有金鑰時：按快捷提問就複製整包提問內容，可以開�
   expect(second.endsWith('【我的問題】\n2030 年要留意什麼？')).toBe(true);
   expect(second).toContain('2030 年（虛歲 31）：庚戌');
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
   await page.evaluate(() => document.fonts.ready);
   await reading.screenshot({ path: testInfo.outputPath('copy-panel.png') });
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
@@ -562,7 +563,7 @@ test('快捷提問：平板、摺疊手機內螢幕與電腦換行、全部看�
       return [...el.querySelectorAll('button')].every((button) => button.getBoundingClientRect().right <= box.right + 1);
     });
     expect(fits, `${width}×${height}`).toBe(wraps);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
   }
 });
 
@@ -622,6 +623,7 @@ test('手機：按「今天」之後，選中的大限與流年會捲到看得�
       .toBe('visible');
   }
   // 只捲動那一列，頁面本身不會被橫向捲動或撐寬。
-  expect(await page.evaluate(() => [window.scrollX, document.documentElement.scrollWidth <= document.documentElement.clientWidth])).toEqual([0, true]);
+  expect(await page.evaluate(() => window.scrollX + (document.querySelector('[data-scroller]')?.scrollLeft ?? 0))).toBe(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
   if (process.env.SHOT_DIR) await limits.screenshot({ path: `${process.env.SHOT_DIR}/limit-scroll.png` });
 });
